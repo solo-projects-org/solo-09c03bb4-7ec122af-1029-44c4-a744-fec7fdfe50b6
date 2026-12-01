@@ -86,6 +86,20 @@ CREATE TABLE IF NOT EXISTS line_results (
     PRIMARY KEY (version_id, month, line_code)
 );
 
+-- 供下一版增量重算复用的月度充分统计量（每个版本随结果一起写入）。
+-- sum_wa / sum_wb = Σ_{入选型号} 基准权重 × 该线型号良率，
+-- 线加权良率 = sum_w? / covered_weight；更正少量型号时只需
+-- 扣除/加上涉及型号的贡献，无需逐项累加其余型号。
+CREATE TABLE IF NOT EXISTS month_stats (
+    version_id      INTEGER NOT NULL REFERENCES result_versions(version_id),
+    month           TEXT NOT NULL,
+    baseline_total  INTEGER NOT NULL,
+    covered_weight  INTEGER NOT NULL,
+    sum_wa          REAL NOT NULL,
+    sum_wb          REAL NOT NULL,
+    PRIMARY KEY (version_id, month)
+);
+
 -- 入选/排除型号明细（可解释权重与覆盖情况）
 CREATE TABLE IF NOT EXISTS result_model_details (
     version_id      INTEGER NOT NULL REFERENCES result_versions(version_id),
@@ -103,8 +117,29 @@ CREATE TABLE IF NOT EXISTS result_model_details (
 );
 
 CREATE INDEX IF NOT EXISTS idx_reports_month ON reports(month);
+CREATE INDEX IF NOT EXISTS idx_reports_month_model ON reports(month, model);
 CREATE INDEX IF NOT EXISTS idx_details_version ON result_model_details(version_id);
+CREATE INDEX IF NOT EXISTS idx_details_version_model ON result_model_details(version_id, month, model);
 """
+
+# 兼容旧库：schema 升级（CREATE TABLE IF NOT EXISTS 不会补列/补表）。
+# 旧库首次启动时补建增量重算所需的统计量表与索引；可重复执行。
+_MIGRATION_SCRIPTS = (
+    """
+    CREATE TABLE IF NOT EXISTS month_stats (
+        version_id      INTEGER NOT NULL REFERENCES result_versions(version_id),
+        month           TEXT NOT NULL,
+        baseline_total  INTEGER NOT NULL,
+        covered_weight  INTEGER NOT NULL,
+        sum_wa          REAL NOT NULL,
+        sum_wb          REAL NOT NULL,
+        PRIMARY KEY (version_id, month)
+    );
+    """,
+    "CREATE INDEX IF NOT EXISTS idx_reports_month_model ON reports(month, model);",
+    "CREATE INDEX IF NOT EXISTS idx_details_version_model"
+    " ON result_model_details(version_id, month, model);",
+)
 
 _write_lock = threading.RLock()
 
@@ -130,6 +165,8 @@ def init_db(db_path: str | os.PathLike[str] | None = None) -> None:
         conn = connect(db_path)
         try:
             conn.executescript(_SCHEMA)
+            # 旧库首次启动：补建增量重算所需的表/索引（幂等）
+            conn.executescript("\n".join(_MIGRATION_SCRIPTS))
             conn.execute(
                 "INSERT OR IGNORE INTO lines(code, name) VALUES "
                 "('A', '一号封装产线'), ('B', '二号封装产线')"
