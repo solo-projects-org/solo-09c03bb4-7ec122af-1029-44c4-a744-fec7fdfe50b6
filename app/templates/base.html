@@ -1,0 +1,36 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>{% block title %}两线加权良率对比{% endblock %}</title>
+  <link rel="stylesheet" href="{{ url_for('static', filename='style.css') }}">
+</head>
+<body>
+<header>
+  <h1>两条封装产线 · 同型号权重月度良率对比</h1>
+  <nav>
+    <a href="{{ url_for('index') }}">已发布结果</a>
+    <a href="{{ url_for('reports_page') }}">检验报数 / 批量更正 / 发布</a>
+  </nav>
+</header>
+
+{% with messages = get_flashed_messages(with_categories=true) %}
+  {% if messages %}
+    <div class="flash-area">
+    {% for category, msg in messages %}
+      <div class="flash {{ category }}">{{ msg }}</div>
+    {% endfor %}
+    </div>
+  {% endif %}
+{% endwith %}
+
+<main>
+{% block content %}{% endblock %}
+</main>
+
+<footer>
+  <span>SQLite 持久化 · 每次发布生成不可变版本 · 查询始终读取已发布结果</span>
+</footer>
+</body>
+</html>

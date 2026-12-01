@@ -1,0 +1,57 @@
+{% extends "base.html" %}
+{% block title %}检验报数与发布{% endblock %}
+{% block content %}
+<section class="card">
+  <h2>批量更正并发布</h2>
+  <p class="hint">
+    提交后在<strong>同一个事务</strong>内完成：报数 upsert（按 产线+月份+型号 覆盖）→ 全量重算 →
+    新版本发布。任一条记录非法则整体回滚，沿用原数据与原结果。基准月换报后重发，
+    所有已发布月份都会按新权重重算。
+  </p>
+  <form method="post" action="{{ url_for('publish_form') }}">
+    <label>基准月（YYYY-MM；仅在需要变更时填写，留空沿用当前{% if baseline %}：{{ baseline }}{% endif %}）
+      <input type="text" name="baseline_month" placeholder="2026-01" pattern="\d{4}-(0[1-9]|1[0-2])">
+    </label>
+    <label>发布说明
+      <input type="text" name="note" placeholder="例如：更正 2026-03 A线 M3 合格数">
+    </label>
+    <label>报送记录 JSON 数组（可一次提交多条、多月、多型号）
+      <textarea name="records" rows="12" spellcheck="false">[
+  {"line_code": "A", "month": "2026-03", "model": "M3", "inspected": 100, "qualified": 95}
+]</textarea>
+    </label>
+    <button type="submit">校验并发布新版本</button>
+  </form>
+</section>
+
+<section class="card">
+  <h2>当前原始报数</h2>
+  <form method="get" class="inline">
+    <label>按月筛选
+      <select name="month" onchange="this.form.submit()">
+        <option value="">全部月份</option>
+        {% for m in months %}
+          <option value="{{ m }}" {% if m == selected_month %}selected{% endif %}>{{ m }}</option>
+        {% endfor %}
+      </select>
+    </label>
+  </form>
+  <table>
+    <thead><tr><th>月份</th><th>产线</th><th>型号</th><th>检验数</th><th>合格数</th><th>最近更新</th></tr></thead>
+    <tbody>
+    {% for r in rows %}
+      <tr>
+        <td>{{ r.month }}</td>
+        <td>{{ r.line_code }}</td>
+        <td>{{ r.model }}</td>
+        <td class="num">{{ r.inspected }}</td>
+        <td class="num">{{ r.qualified }}</td>
+        <td>{{ r.updated_at }}</td>
+      </tr>
+    {% else %}
+      <tr><td colspan="6" class="empty">暂无报数</td></tr>
+    {% endfor %}
+    </tbody>
+  </table>
+</section>
+{% endblock %}

@@ -1,0 +1,18 @@
+services:
+  web:
+    build: .
+    image: yield-comparison-demo:latest
+    container_name: yield-comparison-demo
+    ports:
+      - "8000:8000"
+    environment:
+      # SQLite data file lives on the mounted volume so published
+      # results survive container rebuilds/restarts.
+      YIELD_DB_PATH: /data/yields.db
+      FLASK_ENV: production
+    volumes:
+      - yield-data:/data
+    restart: unless-stopped
+
+volumes:
+  yield-data:

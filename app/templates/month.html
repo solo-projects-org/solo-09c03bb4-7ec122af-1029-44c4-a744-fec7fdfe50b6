@@ -1,0 +1,59 @@
+{% extends "base.html" %}
+{% block title %}{{ data.header.month }} 月度对比明细{% endblock %}
+{% block content %}
+{% set h = data.header %}
+<section class="card">
+  <h2>{{ h.month }} 加权良率对比明细
+    <small>（版本 v{{ h.version_id }} · 基准月 {{ h.baseline_month }} · 发布于 {{ h.created_at }}）</small>
+  </h2>
+  <table class="meta">
+    <tr><th>基准权重总量</th><td>{{ h.baseline_total }}</td></tr>
+    <tr><th>入选型号基准权重</th><td>{{ h.covered_weight }}</td></tr>
+    <tr><th>覆盖比例</th><td><strong>{{ '%.2f%%' | format(h.coverage * 100) }}</strong></td></tr>
+    <tr><th>比较状态</th><td>
+      {% if h.comparable %}<span class="badge ok">可比较：两线使用同一组归一化权重</span>
+      {% else %}<span class="badge bad">零覆盖，无法比较（两线当月共同有检验且基准权重 &gt; 0 的型号为空）</span>{% endif %}
+    </td></tr>
+  </table>
+
+  <h3>两线加权良率</h3>
+  <table>
+    <thead><tr><th>产线</th><th>加权良率</th></tr></thead>
+    <tbody>
+    {% for line in data.lines %}
+      <tr>
+        <td>{% if line.line_code == 'A' %}一号封装产线 A{% else %}二号封装产线 B{% endif %}</td>
+        <td class="num">{% if line.weighted_yield is none %}<span class="na">无法比较</span>
+          {% else %}{{ '%.4f%%' | format(line.weighted_yield * 100) }}{% endif %}</td>
+      </tr>
+    {% endfor %}
+    </tbody>
+  </table>
+
+  <h3>型号明细（含排除原因）</h3>
+  <table>
+    <thead>
+      <tr>
+        <th>型号</th><th>基准权重</th><th>是否入选</th>
+        <th>归一化权重</th><th>产线</th><th>检验数</th><th>合格数</th><th>型号良率</th><th>排除原因</th>
+      </tr>
+    </thead>
+    <tbody>
+    {% for d in data.details %}
+      <tr class="{% if d.included %}incl{% else %}excl{% endif %}">
+        <td>{{ d.model }}</td>
+        <td class="num">{{ d.baseline_weight }}</td>
+        <td>{% if d.included %}<span class="badge ok">入选</span>{% else %}<span class="badge bad">排除</span>{% endif %}</td>
+        <td class="num">{% if d.included %}{{ '%.4f' | format(d.norm_weight) }}{% else %}—{% endif %}</td>
+        <td>{{ d.line_code }}</td>
+        <td class="num">{{ d.inspected if d.inspected is not none else '无报送' }}</td>
+        <td class="num">{{ d.qualified if d.qualified is not none else '—' }}</td>
+        <td class="num">{% if d.model_yield is none %}—{% else %}{{ '%.2f%%' | format(d.model_yield * 100) }}{% endif %}</td>
+        <td class="reason">{{ d.exclude_reason or '' }}</td>
+      </tr>
+    {% endfor %}
+    </tbody>
+  </table>
+  <p><a href="{{ url_for('index') }}">← 返回结果总览</a></p>
+</section>
+{% endblock %}
